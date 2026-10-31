@@ -15,6 +15,7 @@ return new class extends Migration
             $table->integer('order')->default(0); // urutan
             $table->boolean('is_active')->default(true); // aktif/tidak
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

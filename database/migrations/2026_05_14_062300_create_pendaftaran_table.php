@@ -31,6 +31,7 @@ return new class extends Migration
             $table->foreignId('diverifikasi_oleh')->nullable()->constrained('users')->onDelete('set null');
             $table->datetime('diverifikasi_pada')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

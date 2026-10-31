@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
-use App\Models\Materi;
-use App\Models\MataPelajaran;
-use App\Models\TingkatDiniyah;
+use App\Http\Requests\StoreMateriRequest;
 use App\Models\Guru;
 use App\Models\JadwalMengajar;
-use Illuminate\Http\Request;
+use App\Models\Materi;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class MateriController extends Controller
 {
@@ -22,43 +22,49 @@ class MateriController extends Controller
             ->latest()
             ->paginate(15);
 
-        // Mapel & tingkat yang diajar guru ini
         $jadwal = JadwalMengajar::with(['kurikulum.mataPelajaran', 'kurikulum.tingkatDiniyah'])
             ->where('guru_id', $guru->id)
             ->where('is_active', true)
             ->get();
 
-        $mapelList  = $jadwal->map(fn($j) => $j->kurikulum->mataPelajaran)->unique('id');
-        $tingkatList = $jadwal->map(fn($j) => $j->kurikulum->tingkatDiniyah)->unique('id');
+        $mapelList = $jadwal->map(fn ($j) => $j->kurikulum->mataPelajaran)->unique('id');
+        $tingkatList = $jadwal->map(fn ($j) => $j->kurikulum->tingkatDiniyah)->unique('id');
 
         return view('guru.materi.index', compact('materi', 'mapelList', 'tingkatList'));
     }
 
-    public function store(Request $request)
+    public function store(StoreMateriRequest $request)
     {
-        $request->validate([
-            'judul'      => 'required|string|max:200',
-            'deskripsi'  => 'nullable|string',
-            'mapel_id'   => 'nullable|exists:mata_pelajaran,id',
-            'tingkat_id' => 'nullable|exists:tingkat_diniyah,id',
-            'file'       => 'required|file|max:10240|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,mp4',
-        ]);
+        $file = $request->file('file');
+        $extension = $file->getClientOriginalExtension();
+        $fileName = Str::uuid().'.'.$extension;
+        $path = null;
 
-        $file         = $request->file('file');
-        $fileName     = time() . '_' . $file->getClientOriginalName();
-        $path         = $file->storeAs('materi', $fileName, 'public');
-        $ukuranFile   = $file->getSize();
+        try {
+            DB::transaction(function () use ($request, $file, $fileName, &$path) {
+                $path = $file->storeAs('materi', $fileName, 'public');
 
-        Materi::create([
-            'judul'         => $request->judul,
-            'deskripsi'     => $request->deskripsi,
-            'path_file'     => $path,
-            'ukuran_file'   => $ukuranFile,
-            'mapel_id'      => $request->mapel_id,
-            'tingkat_id'    => $request->tingkat_id,
-            'diupload_oleh' => session('user_id'),
-            'diunduh'       => 0,
-        ]);
+                Materi::create([
+                    'judul' => $request->judul,
+                    'deskripsi' => $request->deskripsi,
+                    'path_file' => $path,
+                    'ukuran_file' => $file->getSize(),
+                    'mapel_id' => $request->mapel_id,
+                    'tingkat_id' => $request->tingkat_id,
+                    'diupload_oleh' => session('user_id'),
+                    'diunduh' => 0,
+                ]);
+            });
+        } catch (\Exception $e) {
+            // Rollback: hapus file kalau sudah ter-upload
+            if ($path) {
+                Storage::disk('public')->delete($path);
+            }
+
+            return back()
+                ->with('error', 'Gagal mengupload materi: '.$e->getMessage())
+                ->withInput();
+        }
 
         return back()->with('success', 'Materi berhasil diupload.');
     }
@@ -66,8 +72,22 @@ class MateriController extends Controller
     public function destroy($id)
     {
         $materi = Materi::where('diupload_oleh', session('user_id'))->findOrFail($id);
-        Storage::disk('public')->delete($materi->path_file);
-        $materi->delete();
+
+        $pathToDelete = $materi->path_file;
+
+        try {
+            // Hapus DB dulu, baru file
+            DB::transaction(function () use ($materi) {
+                $materi->delete();
+            });
+
+            // Setelah DB sukses, hapus file
+            if ($pathToDelete) {
+                Storage::disk('public')->delete($pathToDelete);
+            }
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menghapus materi: '.$e->getMessage());
+        }
 
         return back()->with('success', 'Materi berhasil dihapus.');
     }

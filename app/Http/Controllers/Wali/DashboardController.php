@@ -3,65 +3,68 @@
 namespace App\Http\Controllers\Wali;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Wali\UpdatePasswordRequest;
+use App\Http\Requests\Wali\UpdateProfileRequest;
 use App\Models\OrangTua;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        $user     = User::findOrFail(session('user_id'));
+        $user = User::findOrFail(session('user_id'));
         $orangTua = OrangTua::where('user_id', $user->id)->with('santri')->first();
-        $santri   = $orangTua?->santri;
+        $santri = $orangTua?->santri;
 
         return view('wali.dashboard', compact('user', 'orangTua', 'santri'));
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(UpdateProfileRequest $request)
     {
         $user = User::findOrFail(session('user_id'));
 
-        $request->validate([
-            'full_name' => 'required|string|max:100',
-            'email'     => 'required|email|unique:users,email,' . $user->id,
-            'username'  => 'required|string|unique:users,username,' . $user->id,
-        ]);
+        try {
+            DB::transaction(function () use ($request, $user) {
+                $user->update($request->only(['full_name', 'email', 'username']));
 
-        $user->update($request->only(['full_name', 'email', 'username']));
+                $orangTua = OrangTua::where('user_id', $user->id)->first();
 
-        // Update data orang tua
-        $orangTua = OrangTua::where('user_id', $user->id)->first();
-        if ($orangTua) {
-            $request->validate([
-                'telepon_ayah' => 'nullable|string|max:20',
-                'telepon_ibu'  => 'nullable|string|max:20',
-                'alamat'       => 'nullable|string',
-            ]);
-            $orangTua->update($request->only(['telepon_ayah', 'telepon_ibu', 'alamat']));
+                if ($orangTua) {
+                    $orangTua->update($request->only([
+                        'telepon_ayah', 'telepon_ibu', 'alamat',
+                    ]));
+                }
+            });
+        } catch (\Exception $e) {
+            return back()
+                ->with('error', 'Gagal update profil: '.$e->getMessage())
+                ->withInput();
         }
 
-        session(['user_name' => $user->full_name, 'user_email' => $user->email]);
+        session([
+            'user_name' => $request->full_name,
+            'user_email' => $request->email,
+        ]);
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }
 
-    public function updatePassword(Request $request)
+    public function updatePassword(UpdatePasswordRequest $request)
     {
-        $request->validate([
-            'password_lama' => 'required|string',
-            'password_baru' => 'required|string|min:6|confirmed',
-        ]);
-
         $user = User::findOrFail(session('user_id'));
 
-        if (!Hash::check($request->password_lama, $user->password)) {
-            return back()->withErrors(['password_lama' => 'Password lama tidak sesuai.'])->with('tab', 'password');
+        try {
+            $user->update(['password' => Hash::make($request->password_baru)]);
+        } catch (\Exception $e) {
+            return back()
+                ->with('error', 'Gagal update password: '.$e->getMessage())
+                ->with('tab', 'password');
         }
 
-        $user->update(['password' => Hash::make($request->password_baru)]);
-
-        return back()->with('success', 'Password berhasil diperbarui.')->with('tab', 'password');
+        return back()
+            ->with('success', 'Password berhasil diperbarui.')
+            ->with('tab', 'password');
     }
 }

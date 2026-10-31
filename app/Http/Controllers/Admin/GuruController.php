@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreGuruRequest;
+use App\Http\Requests\UpdateGuruRequest;
 use App\Models\Guru;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -15,9 +17,11 @@ class GuruController extends Controller
     {
         $gurus = Guru::with('user')
             ->when($request->search, fn ($q) => $q
-                ->where('nama_lengkap', 'like', '%'.$request->search.'%')
-                ->orWhere('nip', 'like', '%'.$request->search.'%')
-                ->orWhere('email', 'like', '%'.$request->search.'%')
+                ->where(function ($sub) use ($request) {
+                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                        ->orWhere('nip', 'like', '%'.$request->search.'%')
+                        ->orWhere('email', 'like', '%'.$request->search.'%');
+                })
             )
             ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->status))
             ->orderBy('nama_lengkap')
@@ -27,19 +31,8 @@ class GuruController extends Controller
         return view('admin.guru.index', compact('gurus'));
     }
 
-    public function store(Request $request)
+    public function store(StoreGuruRequest $request)
     {
-        $request->validate([
-            'nama_lengkap' => 'required|string|max:100',
-            'nip' => 'nullable|string|max:50|unique:guru,nip',
-            'email' => 'required|email|unique:users,email|unique:guru,email',
-            'username' => 'required|string|unique:users,username',
-            'password' => 'required|string|min:6',
-            'telepon' => 'nullable|string|max:20',
-            'keahlian' => 'nullable|string',
-            'tanggal_masuk' => 'nullable|date',
-        ]);
-
         try {
             DB::transaction(function () use ($request) {
                 $user = User::create([
@@ -63,7 +56,9 @@ class GuruController extends Controller
                 ]);
             });
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menambahkan guru: '.$e->getMessage())->withInput();
+            return back()
+                ->with('error', 'Gagal menambahkan guru: '.$e->getMessage())
+                ->withInput();
         }
 
         return redirect()->route('admin.guru.index')
@@ -77,21 +72,9 @@ class GuruController extends Controller
         return view('admin.guru.edit', compact('guru'));
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateGuruRequest $request, $id)
     {
         $guru = Guru::with('user')->findOrFail($id);
-
-        $request->validate([
-            'nama_lengkap' => 'required|string|max:100',
-            'nip' => 'nullable|string|max:50|unique:guru,nip,'.$id,
-            'email' => 'required|email|unique:users,email,'.$guru->user_id.'|unique:guru,email,'.$id,
-            'username' => 'required|string|unique:users,username,'.$guru->user_id,
-            'telepon' => 'nullable|string|max:20',
-            'keahlian' => 'nullable|string',
-            'tanggal_masuk' => 'nullable|date',
-            'password' => 'nullable|string|min:6',
-            'is_active' => 'boolean',
-        ]);
 
         try {
             DB::transaction(function () use ($request, $guru) {
@@ -119,7 +102,9 @@ class GuruController extends Controller
                 ]);
             });
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal update guru: '.$e->getMessage())->withInput();
+            return back()
+                ->with('error', 'Gagal update guru: '.$e->getMessage())
+                ->withInput();
         }
 
         return redirect()->route('admin.guru.index')
@@ -143,6 +128,68 @@ class GuruController extends Controller
         }
 
         return redirect()->route('admin.guru.index')
-            ->with('success', 'Guru berhasil dihapus.');
+            ->with('success', 'Guru berhasil dihapus. Data masih bisa dipulihkan di halaman Trash.');
+    }
+
+    public function trash(Request $request)
+    {
+        $gurus = Guru::onlyTrashed()
+            ->with('user')
+            ->when($request->search, fn ($q) => $q
+                ->where(function ($sub) use ($request) {
+                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                        ->orWhere('nip', 'like', '%'.$request->search.'%')
+                        ->orWhere('email', 'like', '%'.$request->search.'%');
+                })
+            )
+            ->latest('deleted_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.guru.trash', compact('gurus'));
+    }
+
+    public function restore($id)
+    {
+        try {
+            DB::transaction(function () use ($id) {
+                $guru = Guru::onlyTrashed()->findOrFail($id);
+                $guru->restore();
+
+                if ($guru->user_id) {
+                    $user = User::onlyTrashed()->find($guru->user_id);
+                    if ($user) {
+                        $user->restore();
+                    }
+                }
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal memulihkan guru: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'Data guru berhasil dipulihkan.');
+    }
+
+    public function forceDelete($id)
+    {
+        try {
+            DB::transaction(function () use ($id) {
+                $guru = Guru::onlyTrashed()->findOrFail($id);
+                $userId = $guru->user_id;
+
+                $guru->forceDelete();
+
+                if ($userId) {
+                    $user = User::onlyTrashed()->find($userId);
+                    if ($user) {
+                        $user->forceDelete();
+                    }
+                }
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menghapus permanen: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'Data guru berhasil dihapus permanen.');
     }
 }

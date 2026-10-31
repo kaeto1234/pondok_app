@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TingkatDiniyah extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'tingkat_diniyah';
 
     protected $fillable = ['nama_tingkat', 'urutan', 'is_active'];

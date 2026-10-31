@@ -16,6 +16,7 @@ return new class extends Migration
             $table->integer('urutan')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->softDeletes();
             
             $table->unique(['tahun_ajaran_id', 'tingkat_diniyah_id', 'mata_pelajaran_id'], 'unique_kurikulum');
         });

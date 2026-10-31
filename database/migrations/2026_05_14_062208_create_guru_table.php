@@ -20,6 +20,7 @@ return new class extends Migration
             $table->date('tanggal_masuk')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

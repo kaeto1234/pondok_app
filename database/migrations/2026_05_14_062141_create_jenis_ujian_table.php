@@ -15,6 +15,7 @@ return new class extends Migration
             $table->integer('bobot')->default(0);
             $table->text('keterangan')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

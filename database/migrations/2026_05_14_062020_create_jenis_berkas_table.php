@@ -13,6 +13,7 @@ return new class extends Migration
             $table->string('tipe_file', 50)->default('pdf,jpg,png');
             $table->integer('ukuran_maksimal')->default(2048);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

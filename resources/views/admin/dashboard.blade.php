@@ -164,3 +164,79 @@
 
     </div>
 @endsection
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const hasSeenTour = localStorage.getItem('tour_admin_done');
+
+            if (!hasSeenTour && typeof window.driver !== 'undefined') {
+                const driver = window.driver.js.driver;
+                const driverObj = driver({
+                    showProgress: true,
+                    nextBtnText: 'Lanjut',
+                    prevBtnText: 'Kembali',
+                    doneBtnText: 'Selesai',
+                    steps: [{
+                            element: '#tour-admin-ppdb',
+                            popover: {
+                                title: 'Pendaftaran (PPDB)',
+                                description: 'Kelola verifikasi santri baru di sini.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-admin-guru',
+                            popover: {
+                                title: 'Manajemen Guru',
+                                description: 'Tambah, edit, dan atur akun untuk guru.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-admin-jadwal',
+                            popover: {
+                                title: 'Jadwal Mengajar',
+                                description: 'Atur jadwal kelas untuk para guru.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-admin-santri',
+                            popover: {
+                                title: 'Manajemen Santri',
+                                description: 'Data induk santri yang sudah terdaftar.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-admin-post',
+                            popover: {
+                                title: 'Artikel & Berita',
+                                description: 'Buat konten atau berita untuk website pesantren.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-admin-yayasan',
+                            popover: {
+                                title: 'Profil Yayasan',
+                                description: 'Atur identitas, logo, dan kontak sosial media pesantren.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        }
+                    ],
+                    onDestroyed: () => {
+                        localStorage.setItem('tour_admin_done', 'true');
+                    }
+                });
+                driverObj.drive();
+            }
+        });
+    </script>
+@endpush

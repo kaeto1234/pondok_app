@@ -16,6 +16,7 @@ return new class extends Migration
             $table->date('tanggal_selesai')->nullable();
             $table->boolean('is_active')->default(false);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

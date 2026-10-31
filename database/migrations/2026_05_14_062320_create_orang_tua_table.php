@@ -26,6 +26,7 @@ return new class extends Migration
             $table->string('telepon_wali', 20)->nullable();
             $table->text('alamat')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

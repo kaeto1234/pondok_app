@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Requests\Guru;
+
+use App\Models\User;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class UpdateProfileRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        $user = User::find(session('user_id'));
+
+        if (! $user) {
+            return [];
+        }
+
+        return [
+            'full_name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
+            'username' => ['required', 'string', 'max:100', Rule::unique('users', 'username')->ignore($user->id)],
+            'telepon' => ['nullable', 'string', 'max:20'],
+            'keahlian' => ['nullable', 'string'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'full_name.required' => 'Nama lengkap wajib diisi.',
+            'full_name.max' => 'Nama lengkap maksimal 100 karakter.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah digunakan.',
+            'username.required' => 'Username wajib diisi.',
+            'username.unique' => 'Username sudah digunakan.',
+            'telepon.max' => 'Telepon maksimal 20 karakter.',
+        ];
+    }
+}

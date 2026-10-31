@@ -15,6 +15,7 @@ return new class extends Migration
             $table->text('description')->nullable(); // deskripsi
             $table->string('icon', 50)->nullable(); // icon
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

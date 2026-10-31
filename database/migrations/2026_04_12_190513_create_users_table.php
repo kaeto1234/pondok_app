@@ -20,6 +20,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true); // status aktif (true = aktif, false = tidak aktif)
             $table->foreignId('role_id')->constrained('roles');
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

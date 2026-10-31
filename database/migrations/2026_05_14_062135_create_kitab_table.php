@@ -17,6 +17,7 @@ return new class extends Migration
             $table->smallInteger('tahun_terbit')->nullable();
             $table->text('deskripsi')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

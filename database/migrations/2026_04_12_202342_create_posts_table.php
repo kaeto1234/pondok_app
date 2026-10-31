@@ -20,6 +20,7 @@ return new class extends Migration
             $table->integer('menu_order')->default(0); // urutan menu
             $table->string('featured_image', 255)->nullable(); // gambar unggulan
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

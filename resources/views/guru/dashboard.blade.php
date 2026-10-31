@@ -8,13 +8,6 @@
         <p class="text-gray-500">Kelola profil dan aktivitas Anda di sini.</p>
     </div>
 
-    {{-- Alert --}}
-    @if (session('success'))
-        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6">
-            {{ session('success') }}
-        </div>
-    @endif
-
     {{-- Tab --}}
     <div x-data="{ tab: '{{ session('tab', 'profile') }}' }">
         <div class="flex gap-2 mb-6 border-b">
@@ -185,3 +178,62 @@
 
     <script src="//unpkg.com/alpinejs" defer></script>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const hasSeenTour = localStorage.getItem('tour_guru_done');
+
+            if (!hasSeenTour && typeof window.driver !== 'undefined') {
+                const driver = window.driver.js.driver;
+                const driverObj = driver({
+                    showProgress: true,
+                    nextBtnText: 'Lanjut',
+                    prevBtnText: 'Kembali',
+                    doneBtnText: 'Selesai',
+                    steps: [{
+                            element: '#tour-guru-absensi',
+                            popover: {
+                                title: 'Menu Absensi',
+                                description: 'Isi kehadiran santri di kelas yang Anda ajar.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-guru-nilai',
+                            popover: {
+                                title: 'Menu Nilai',
+                                description: 'Input dan kelola nilai ujian santri.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-guru-santri',
+                            popover: {
+                                title: 'Daftar Santri',
+                                description: 'Lihat daftar santri yang ada di tingkat Anda.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        },
+                        {
+                            element: '#tour-guru-materi',
+                            popover: {
+                                title: 'Materi Pembelajaran',
+                                description: 'Unggah file materi (PDF/Gambar) untuk santri.',
+                                side: "right",
+                                align: 'start'
+                            }
+                        }
+                    ],
+                    onDestroyed: () => {
+                        localStorage.setItem('tour_guru_done', 'true');
+                    }
+                });
+                driverObj.drive();
+            }
+        });
+    </script>
+@endpush

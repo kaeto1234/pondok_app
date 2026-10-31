@@ -18,6 +18,7 @@ return new class extends Migration
             $table->date('tanggal_selesai')->nullable();
             $table->enum('status', ['aktif', 'lulus', 'keluar', 'pindah'])->default('aktif');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RejectPpdbRequest;
+use App\Http\Requests\VerifyPpdbRequest;
 use App\Mail\AkunSantriCreated;
 use App\Models\OrangTua;
 use App\Models\Pendaftaran;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class PpdbController extends Controller
@@ -21,14 +24,16 @@ class PpdbController extends Controller
     {
         $pendaftarans = Pendaftaran::with('tahunAjaran')
             ->when($request->search, fn ($q) => $q
-                ->where('nama_lengkap', 'like', '%'.$request->search.'%')
-                ->orWhere('no_pendaftaran', 'like', '%'.$request->search.'%')
-                ->orWhere('email', 'like', '%'.$request->search.'%')
+                ->where(function ($sub) use ($request) {
+                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                        ->orWhere('no_pendaftaran', 'like', '%'.$request->search.'%')
+                        ->orWhere('email', 'like', '%'.$request->search.'%');
+                })
             )
-            ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()
             ->paginate(15)
-            ->withQueryString(); // ← penting biar search term tidak hilang saat pindah halaman
+            ->withQueryString();
 
         return view('admin.ppdb.index', compact('pendaftarans'));
     }
@@ -43,25 +48,12 @@ class PpdbController extends Controller
         return view('admin.ppdb.show', compact('pendaftaran'));
     }
 
-    public function verify(Request $request, $id)
+    public function verify(VerifyPpdbRequest $request, $id)
     {
         $pendaftaran = Pendaftaran::findOrFail($id);
 
-        if ($pendaftaran->status !== 'pending') {
-            return back()->with('error', 'Data ini sudah diproses sebelumnya.');
-        }
-
-        if (empty($pendaftaran->email)) {
-            return back()->with('error', 'Email wali santri tidak ditemukan. Pastikan pendaftar mengisi email.');
-        }
-
-        // Cek email sudah terdaftar sebagai user
-        if (User::where('email', $pendaftaran->email)->exists()) {
-            return back()->with('error', 'Email ini sudah terdaftar sebagai akun. Hubungi pendaftar untuk menggunakan email lain.');
-        }
-
         try {
-            DB::transaction(function () use ($pendaftaran, $request, &$passwordPlain) {
+            $result = DB::transaction(function () use ($pendaftaran, $request) {
 
                 // 1. Update status pendaftaran
                 $pendaftaran->update([
@@ -71,7 +63,7 @@ class PpdbController extends Controller
                     'catatan' => $request->catatan,
                 ]);
 
-                // 2. Generate NIS unik (Tahun + 4 digit, max 100 percobaan)
+                // 2. Generate NIS unik
                 $nis = null;
                 $attempts = 0;
                 do {
@@ -124,14 +116,21 @@ class PpdbController extends Controller
                     'alamat' => $pendaftaran->alamat,
                 ]);
 
-                // 7. Kirim email (di luar transaction tidak masalah, tapi log kalau gagal)
-                try {
-                    Mail::to($user->email)->send(new AkunSantriCreated($santri, $user, $passwordPlain));
-                } catch (\Exception $e) {
-                    Log::error('Gagal kirim email PPDB: '.$e->getMessage());
-                    // Tidak throw — akun tetap dibuat meski email gagal
-                }
+                return [
+                    'santri' => $santri,
+                    'user' => $user,
+                    'password' => $passwordPlain,
+                ];
             });
+
+            // 7. Kirim email DI LUAR transaksi
+            try {
+                Mail::to($result['user']->email)->send(
+                    new AkunSantriCreated($result['santri'], $result['user'], $result['password'])
+                );
+            } catch (\Exception $e) {
+                Log::error('Gagal kirim email PPDB: '.$e->getMessage());
+            }
 
         } catch (\Exception $e) {
             Log::error('Gagal verifikasi PPDB: '.$e->getMessage());
@@ -143,29 +142,103 @@ class PpdbController extends Controller
             ->with('success', 'Pendaftaran berhasil diverifikasi. Akun wali santri telah dibuat dan email notifikasi telah dikirim.');
     }
 
-    public function reject(Request $request, $id)
+    public function reject(RejectPpdbRequest $request, $id)
     {
-        $request->validate([
-            'catatan' => 'required|string|max:500',
-        ]);
-
         $pendaftaran = Pendaftaran::findOrFail($id);
 
-        if ($pendaftaran->status !== 'pending') {
-            return back()->with('error', $pendaftaran->status === 'diverifikasi'
-                ? 'Pendaftaran ini sudah diverifikasi, tidak bisa ditolak.'
-                : 'Pendaftaran ini sudah ditolak sebelumnya.'
-            );
-        }
+        try {
+            $pendaftaran->update([
+                'status' => 'ditolak',
+                'diverifikasi_oleh' => auth()->id(),
+                'diverifikasi_pada' => now(),
+                'catatan' => $request->catatan,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Gagal reject PPDB: '.$e->getMessage());
 
-        $pendaftaran->update([
-            'status' => 'ditolak',
-            'diverifikasi_oleh' => auth()->id(),
-            'diverifikasi_pada' => now(),
-            'catatan' => $request->catatan,
-        ]);
+            return back()->with('error', 'Gagal menolak pendaftaran: '.$e->getMessage());
+        }
 
         return redirect()->route('admin.ppdb.index')
             ->with('success', 'Pendaftaran telah ditolak.');
+    }
+
+    /**
+     * Hapus pendaftaran (soft delete)
+     */
+    public function destroy($id)
+    {
+        $pendaftaran = Pendaftaran::findOrFail($id);
+
+        if ($pendaftaran->status === 'diverifikasi') {
+            return back()->with('error', 'Tidak bisa menghapus pendaftaran yang sudah diverifikasi (sudah menjadi santri).');
+        }
+
+        $pendaftaran->delete();
+
+        return redirect()->route('admin.ppdb.index')
+            ->with('success', 'Pendaftaran berhasil dihapus. Data masih bisa dipulihkan di halaman Trash.');
+    }
+
+    /**
+     * Tampilkan data pendaftaran yang terhapus
+     */
+    public function trash(Request $request)
+    {
+        $pendaftarans = Pendaftaran::onlyTrashed()
+            ->with('tahunAjaran')
+            ->when($request->search, fn ($q) => $q
+                ->where(function ($sub) use ($request) {
+                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                        ->orWhere('no_pendaftaran', 'like', '%'.$request->search.'%')
+                        ->orWhere('email', 'like', '%'.$request->search.'%');
+                })
+            )
+            ->latest('deleted_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.ppdb.trash', compact('pendaftarans'));
+    }
+
+    /**
+     * Pulihkan data pendaftaran
+     */
+    public function restore($id)
+    {
+        $pendaftaran = Pendaftaran::onlyTrashed()->findOrFail($id);
+        $pendaftaran->restore();
+
+        return back()->with('success', 'Pendaftaran berhasil dipulihkan.');
+    }
+
+    /**
+     * Hapus permanen pendaftaran + file berkas
+     */
+    public function forceDelete($id)
+    {
+        $pendaftaran = Pendaftaran::onlyTrashed()->findOrFail($id);
+
+        try {
+            DB::transaction(function () use ($pendaftaran) {
+                foreach ($pendaftaran->fileBerkas as $file) {
+                    if ($file->path_file) {
+                        Storage::disk('public')->delete($file->path_file);
+                    }
+                    $file->delete();
+                }
+
+                $folderPath = 'ppdb/'.$pendaftaran->id;
+                if (Storage::disk('public')->exists($folderPath)) {
+                    Storage::disk('public')->deleteDirectory($folderPath);
+                }
+
+                $pendaftaran->forceDelete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menghapus permanen: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'Pendaftaran berhasil dihapus permanen.');
     }
 }

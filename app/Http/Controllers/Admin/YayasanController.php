@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateYayasanRequest;
 use App\Models\YayasanInfo;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class YayasanController extends Controller
@@ -12,63 +13,74 @@ class YayasanController extends Controller
     public function index()
     {
         $yayasan = YayasanInfo::first();
+
         return view('admin.yayasan.index', compact('yayasan'));
     }
 
-    public function update(Request $request)
+    public function update(UpdateYayasanRequest $request)
     {
-        $request->validate([
-            'nama_yayasan' => 'nullable|string|max:200',
-            'alamat'       => 'nullable|string',
-            'telepon'      => 'nullable|string|max:20',
-            'email'        => 'nullable|email|max:100',
-            'whatsapp'     => 'nullable|string|max:20',
-            'facebook'     => 'nullable|string|max:200',
-            'instagram'    => 'nullable|string|max:200',
-            'twitter'      => 'nullable|string|max:200',
-            'youtube'      => 'nullable|string|max:200',
-            'google_maps'  => 'nullable|string',
-            'logo'         => 'nullable|image|max:2048|mimes:jpg,jpeg,png,svg,webp',
-            'favicon'      => 'nullable|image|max:512|mimes:jpg,jpeg,png,ico',
-        ]);
-
         $yayasan = YayasanInfo::firstOrCreate([]);
 
-        $data = $request->except(['logo', 'favicon', '_token', '_method']);
+        // Field yang boleh diupdate (explicit, bukan except)
+        $data = $request->only([
+            'nama_yayasan', 'alamat', 'telepon', 'email',
+            'whatsapp', 'facebook', 'instagram', 'twitter',
+            'youtube', 'google_maps',
+        ]);
 
-        // Handle upload logo
-        if ($request->hasFile('logo')) {
-            if ($yayasan->logo) {
-                Storage::disk('public')->delete($yayasan->logo);
+        // Simpan path file lama untuk dihapus kalau update gagal
+        $oldLogo = $yayasan->logo;
+        $oldFavicon = $yayasan->favicon;
+
+        // File baru yang di-upload (untuk rollback kalau gagal)
+        $uploadedFiles = [];
+
+        try {
+            DB::transaction(function () use (
+                $request, $yayasan, &$data,
+                &$oldLogo, &$oldFavicon, &$uploadedFiles
+            ) {
+                // Prioritas 1: upload logo baru (menang atas hapus_logo)
+                if ($request->hasFile('logo')) {
+                    $data['logo'] = $request->file('logo')->store('yayasan', 'public');
+                    $uploadedFiles[] = $data['logo'];
+                }
+                // Prioritas 2: hapus logo (kalau tidak upload baru)
+                elseif ($request->boolean('hapus_logo')) {
+                    $data['logo'] = null;
+                }
+
+                // Prioritas 1: upload favicon baru
+                if ($request->hasFile('favicon')) {
+                    $data['favicon'] = $request->file('favicon')->store('yayasan', 'public');
+                    $uploadedFiles[] = $data['favicon'];
+                }
+                // Prioritas 2: hapus favicon
+                elseif ($request->boolean('hapus_favicon')) {
+                    $data['favicon'] = null;
+                }
+
+                $yayasan->update($data);
+            });
+
+            // Setelah transaksi sukses, hapus file lama yang diganti/dihapus
+            if ($oldLogo && (array_key_exists('logo', $data) && $data['logo'] !== $oldLogo)) {
+                Storage::disk('public')->delete($oldLogo);
             }
-            $data['logo'] = $request->file('logo')->store('yayasan', 'public');
-        }
-
-        // Handle upload favicon
-        if ($request->hasFile('favicon')) {
-            if ($yayasan->favicon) {
-                Storage::disk('public')->delete($yayasan->favicon);
+            if ($oldFavicon && (array_key_exists('favicon', $data) && $data['favicon'] !== $oldFavicon)) {
+                Storage::disk('public')->delete($oldFavicon);
             }
-            $data['favicon'] = $request->file('favicon')->store('yayasan', 'public');
-        }
 
-        // Handle hapus logo
-        if ($request->hapus_logo) {
-            if ($yayasan->logo) {
-                Storage::disk('public')->delete($yayasan->logo);
+        } catch (\Exception $e) {
+            // Rollback: hapus file baru yang sudah ter-upload
+            foreach ($uploadedFiles as $file) {
+                Storage::disk('public')->delete($file);
             }
-            $data['logo'] = null;
-        }
 
-        // Handle hapus favicon
-        if ($request->hapus_favicon) {
-            if ($yayasan->favicon) {
-                Storage::disk('public')->delete($yayasan->favicon);
-            }
-            $data['favicon'] = null;
+            return back()
+                ->with('error', 'Gagal update informasi yayasan: '.$e->getMessage())
+                ->withInput();
         }
-
-        $yayasan->update($data);
 
         return redirect()->route('admin.yayasan.index')
             ->with('success', 'Informasi yayasan berhasil diperbarui.');

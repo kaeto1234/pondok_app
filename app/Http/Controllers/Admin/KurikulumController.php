@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreKurikulumRequest;
 use App\Models\Kurikulum;
+use App\Models\MataPelajaran;
 use App\Models\TahunAjaran;
 use App\Models\TingkatDiniyah;
-use App\Models\MataPelajaran;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class KurikulumController extends Controller
 {
@@ -20,46 +22,48 @@ class KurikulumController extends Controller
         $tingkatan = TingkatDiniyah::where('is_active', true)->orderBy('urutan')->get();
         $mapelList = MataPelajaran::where('is_active', true)->orderBy('nama_mapel')->get();
 
-        $kurikulum = Kurikulum::with(['tingkatDiniyah', 'mataPelajaran'])
-            ->where('tahun_ajaran_id', $selectedTahun)
-            ->orderBy('tingkat_diniyah_id')
-            ->orderBy('urutan')
-            ->get()
-            ->groupBy('tingkat_diniyah_id');
+        $kurikulum = collect(); // default kosong
+
+        if ($selectedTahun) {
+            $kurikulum = Kurikulum::with(['tingkatDiniyah', 'mataPelajaran'])
+                ->where('tahun_ajaran_id', $selectedTahun)
+                ->when($request->search, fn ($q) => $q
+                    ->whereHas('mataPelajaran', fn ($sub) => $sub
+                        ->where('nama_mapel', 'like', '%'.$request->search.'%')
+                    )
+                )
+                ->orderBy('tingkat_diniyah_id')
+                ->orderBy('urutan')
+                ->get()
+                ->groupBy('tingkat_diniyah_id');
+        }
 
         return view('admin.kurikulum.index', compact(
             'tahunAjaranList', 'selectedTahun', 'tingkatan', 'mapelList', 'kurikulum'
         ));
     }
 
-    public function store(Request $request)
+    public function store(StoreKurikulumRequest $request)
     {
-        $request->validate([
-            'tahun_ajaran_id'    => 'required|exists:tahun_ajaran,id',
-            'tingkat_diniyah_id' => 'required|exists:tingkat_diniyah,id',
-            'mata_pelajaran_id'  => 'required|exists:mata_pelajaran,id',
-        ]);
+        try {
+            DB::transaction(function () use ($request) {
+                $urutan = (int) Kurikulum::where('tahun_ajaran_id', $request->tahun_ajaran_id)
+                    ->where('tingkat_diniyah_id', $request->tingkat_diniyah_id)
+                    ->max('urutan') + 1;
 
-        $exists = Kurikulum::where('tahun_ajaran_id', $request->tahun_ajaran_id)
-            ->where('tingkat_diniyah_id', $request->tingkat_diniyah_id)
-            ->where('mata_pelajaran_id', $request->mata_pelajaran_id)
-            ->exists();
-
-        if ($exists) {
-            return back()->with('error', 'Mapel ini sudah ada di kurikulum tingkat tersebut.');
+                Kurikulum::create([
+                    'tahun_ajaran_id' => $request->tahun_ajaran_id,
+                    'tingkat_diniyah_id' => $request->tingkat_diniyah_id,
+                    'mata_pelajaran_id' => $request->mata_pelajaran_id,
+                    'urutan' => $urutan,
+                    'is_active' => true,
+                ]);
+            });
+        } catch (\Exception $e) {
+            return back()
+                ->with('error', 'Gagal menambahkan kurikulum: '.$e->getMessage())
+                ->withInput();
         }
-
-        $urutan = Kurikulum::where('tahun_ajaran_id', $request->tahun_ajaran_id)
-            ->where('tingkat_diniyah_id', $request->tingkat_diniyah_id)
-            ->max('urutan') + 1;
-
-        Kurikulum::create([
-            'tahun_ajaran_id'    => $request->tahun_ajaran_id,
-            'tingkat_diniyah_id' => $request->tingkat_diniyah_id,
-            'mata_pelajaran_id'  => $request->mata_pelajaran_id,
-            'urutan'             => $urutan,
-            'is_active'          => true,
-        ]);
 
         return back()->with('success', 'Kurikulum berhasil ditambahkan.');
     }
@@ -73,6 +77,47 @@ class KurikulumController extends Controller
         }
 
         $kurikulum->delete();
-        return back()->with('success', 'Kurikulum berhasil dihapus.');
+
+        return back()->with('success', 'Kurikulum berhasil dihapus. Data masih bisa dipulihkan di halaman Trash.');
+    }
+
+    public function trash(Request $request)
+    {
+        $kurikulum = Kurikulum::onlyTrashed()
+            ->with(['tahunAjaran', 'tingkatDiniyah', 'mataPelajaran'])
+            ->when($request->search, fn ($q) => $q
+                ->whereHas('mataPelajaran', fn ($sub) => $sub
+                    ->where('nama_mapel', 'like', '%'.$request->search.'%')
+                )
+            )
+            ->latest('deleted_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.kurikulum.trash', compact('kurikulum'));
+    }
+
+    public function restore($id)
+    {
+        $kurikulum = Kurikulum::onlyTrashed()->findOrFail($id);
+        $kurikulum->restore();
+
+        return back()->with('success', 'Kurikulum berhasil dipulihkan.');
+    }
+
+    public function forceDelete($id)
+    {
+        $kurikulum = Kurikulum::onlyTrashed()->findOrFail($id);
+
+        try {
+            // jadwal_mengajar otomatis terhapus karena onDelete('cascade')
+            DB::transaction(function () use ($kurikulum) {
+                $kurikulum->forceDelete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal menghapus permanen: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'Kurikulum berhasil dihapus permanen.');
     }
 }

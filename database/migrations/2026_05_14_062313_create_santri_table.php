@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('foto')->nullable();
             $table->enum('status', ['aktif', 'lulus', 'keluar'])->default('aktif');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 
