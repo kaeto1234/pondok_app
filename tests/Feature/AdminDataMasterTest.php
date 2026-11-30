@@ -79,10 +79,6 @@ test('TC-015: Menghapus data guru', function () {
     $this->assertSoftDeleted('guru', ['id' => $guru->id]);
 });
 
-// ==========================================
-// TC-025 s/d TC-028: Data Santri
-// (TC-025 Dihapus karena fitur tambah manual tidak ada)
-// ==========================================
 
 test('TC-027: Mengubah data santri', function () {
     loginAsAdminMaster();
