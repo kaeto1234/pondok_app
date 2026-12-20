@@ -162,7 +162,7 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Embed Google Maps</label>
                         <textarea name="google_maps" rows="4" class="w-full border rounded-lg px-4 py-2 text-sm font-mono"
-                            placeholder='<iframe src="https://www.google.com/maps/embed?..." ...></iframe>'>{{ old('google_maps', $yayasan?->google_maps) }}</textarea>
+                            placeholder='<iframe src="https://www.google.com/maps/embed?..." ...></iframe>'>{{ old('google_maps', html_entity_decode($yayasan?->google_maps ?? '', ENT_QUOTES, 'UTF-8')) }}</textarea>
                         <p class="text-xs text-gray-400 mt-1">Paste kode embed dari Google Maps (klik Share → Embed a map)
                         </p>
                     </div>

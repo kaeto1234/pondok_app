@@ -13,11 +13,10 @@ uses(RefreshDatabase::class);
 // Helper Login Admin
 function loginAsAdminMaster()
 {
-    // Pastikan semua role yang dibutuhkan ada
-    Role::firstOrCreate(['id' => 1], ['name' => 'admin', 'description' => 'Administrator']);
-    Role::firstOrCreate(['id' => 2], ['name' => 'guru', 'description' => 'Guru']);
+    $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
+    Role::firstOrCreate(['name' => 'guru'], ['description' => 'Guru']);
 
-    $admin = User::factory()->create(['role_id' => 1]);
+    $admin = User::factory()->create(['role_id' => $roleAdmin->id]);
 
     return test()->withSession([
         'user_id' => $admin->id,
@@ -47,11 +46,12 @@ test('TC-012: Menambahkan data guru', function () {
 test('TC-014: Mengubah data guru', function () {
     loginAsAdminMaster(); // Bikin role dan admin
 
-    $user = User::factory()->create(['role_id' => 2]);
+    $roleGuru = Role::where('name', 'guru')->first();
+    $user = User::factory()->create(['role_id' => $roleGuru->id]);
     $guru = Guru::create(['user_id' => $user->id, 'nama_lengkap' => 'Guru Lama']);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->put(route('admin.guru.update', $guru->id), [
         'nama_lengkap' => 'Guru Diubah',
@@ -67,11 +67,12 @@ test('TC-014: Mengubah data guru', function () {
 test('TC-015: Menghapus data guru', function () {
     loginAsAdminMaster();
 
-    $user = User::factory()->create(['role_id' => 2]);
+    $roleGuru = Role::where('name', 'guru')->first();
+    $user = User::factory()->create(['role_id' => $roleGuru->id]);
     $guru = Guru::create(['user_id' => $user->id, 'nama_lengkap' => 'Guru Dihapus']);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->delete(route('admin.guru.destroy', $guru->id));
 
@@ -93,7 +94,7 @@ test('TC-027: Mengubah data santri', function () {
     ]);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->put(route('admin.santri.update', $santri->id), [
         'nis' => '112233',
@@ -114,7 +115,7 @@ test('TC-028: Menghapus data santri', function () {
     ]);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->delete(route('admin.santri.destroy', $santri->id));
 
@@ -129,7 +130,7 @@ test('TC-029: Menambahkan program/tingkat diniyah', function () {
     loginAsAdminMaster();
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->post(route('admin.tingkat-diniyah.store'), [
         'nama_tingkat' => 'Ula 1',
@@ -145,7 +146,7 @@ test('TC-031: Mengubah program/tingkat diniyah', function () {
     $tingkat = TingkatDiniyah::create(['nama_tingkat' => 'Ula Lama', 'urutan' => 1]);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->put(route('admin.tingkat-diniyah.update', $tingkat->id), [
         'nama_tingkat' => 'Ula Baru',
@@ -161,7 +162,7 @@ test('TC-032: Hapus program diniyah', function () {
     $tingkat = TingkatDiniyah::create(['nama_tingkat' => 'Ula Dihapus', 'urutan' => 1]);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->delete(route('admin.tingkat-diniyah.destroy', $tingkat->id));
 
@@ -176,7 +177,7 @@ test('TC-033: Tambah mata pelajaran', function () {
     loginAsAdminMaster();
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->post(route('admin.mata-pelajaran.store'), [
         'nama_mapel' => 'Fiqih',
@@ -192,7 +193,7 @@ test('TC-035: Ubah mata pelajaran', function () {
     $mapel = MataPelajaran::create(['nama_mapel' => 'Mapel Lama']);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->put(route('admin.mata-pelajaran.update', $mapel->id), [
         'nama_mapel' => 'Mapel Baru',
@@ -207,7 +208,7 @@ test('TC-036: Hapus mata pelajaran', function () {
     $mapel = MataPelajaran::create(['nama_mapel' => 'Mapel Dihapus']);
 
     $response = test()->withSession([
-        'user_id' => User::where('role_id', 1)->first()->id,
+        'user_id' => User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->first()->id,
         'user_role' => 'admin',
     ])->delete(route('admin.mata-pelajaran.destroy', $mapel->id));
 

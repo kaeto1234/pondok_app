@@ -23,10 +23,9 @@ class AdminKontenDanPendukungTest extends TestCase
 
     protected function loginAsAdminKonten()
     {
-        // Gunakan firstOrCreate agar tidak duplicate ID
-        Role::firstOrCreate(['id' => 1], ['name' => 'admin', 'description' => 'Administrator']);
+        $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
 
-        $admin = User::factory()->create(['role_id' => 1]);
+        $admin = User::factory()->create(['role_id' => $roleAdmin->id]);
 
         return $this->withSession([
             'user_id' => $admin->id,
@@ -54,10 +53,10 @@ class AdminKontenDanPendukungTest extends TestCase
 
     public function test_tc_039_ubah_konten_berita()
     {
-        Role::firstOrCreate(['id' => 1], ['name' => 'admin', 'description' => 'Administrator']);
+        $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
 
         // Bikin user admin khusus buat author_id
-        $author = User::factory()->create(['role_id' => 1]);
+        $author = User::factory()->create(['role_id' => $roleAdmin->id]);
 
         $post = Post::create([
             'title' => 'Judul Lama',
@@ -77,9 +76,9 @@ class AdminKontenDanPendukungTest extends TestCase
 
     public function test_tc_040_hapus_konten_berita()
     {
-        Role::firstOrCreate(['id' => 1], ['name' => 'admin', 'description' => 'Administrator']);
+        $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
 
-        $author = User::factory()->create(['role_id' => 1]);
+        $author = User::factory()->create(['role_id' => $roleAdmin->id]);
 
         $post = Post::create([
             'title' => 'Berita Dihapus',
@@ -135,10 +134,10 @@ class AdminKontenDanPendukungTest extends TestCase
 
     public function test_tc_020_guru_melihat_daftar_santri()
     {
-        Role::firstOrCreate(['id' => 1], ['name' => 'admin', 'description' => 'Administrator']);
-        Role::firstOrCreate(['id' => 2], ['name' => 'guru', 'description' => 'Guru']);
+        Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
+        $roleGuru = Role::firstOrCreate(['name' => 'guru'], ['description' => 'Guru']);
 
-        $userGuru = User::factory()->create(['role_id' => 2]);
+        $userGuru = User::factory()->create(['role_id' => $roleGuru->id]);
         $guru = Guru::create(['user_id' => $userGuru->id, 'nama_lengkap' => 'Guru Pengajar']);
 
         $tahun = TahunAjaran::create(['nama_tahun' => '2026/2027', 'is_active' => true]);
