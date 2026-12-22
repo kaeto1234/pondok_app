@@ -8,6 +8,7 @@ use App\Http\Requests\VerifyPpdbRequest;
 use App\Mail\AkunSantriCreated;
 use App\Models\OrangTua;
 use App\Models\Pendaftaran;
+use App\Models\Role;
 use App\Models\Santri;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -20,12 +21,23 @@ use Illuminate\Support\Str;
 
 class PpdbController extends Controller
 {
+    private function currentAdminUserId(): ?int
+    {
+        $sessionUserId = session('user_id');
+
+        if (! empty($sessionUserId)) {
+            return (int) $sessionUserId;
+        }
+
+        return auth()->id() ? (int) auth()->id() : null;
+    }
+
     public function index(Request $request)
     {
         $pendaftarans = Pendaftaran::with('tahunAjaran')
             ->when($request->search, fn ($q) => $q
                 ->where(function ($sub) use ($request) {
-                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                    $sub->where('nama_lengkap', 'like', '\%'.$request->search.'%')
                         ->orWhere('no_pendaftaran', 'like', '%'.$request->search.'%')
                         ->orWhere('email', 'like', '%'.$request->search.'%');
                 })
@@ -40,10 +52,7 @@ class PpdbController extends Controller
 
     public function show($id)
     {
-        $pendaftaran = Pendaftaran::with([
-            'tahunAjaran',
-            'fileBerkas.berkasTahunAjaran.jenisBerkas',
-        ])->findOrFail($id);
+        $pendaftaran = Pendaftaran::with(['tahunAjaran', 'fileBerkas.berkasTahunAjaran.jenisBerkas'])->findOrFail($id);
 
         return view('admin.ppdb.show', compact('pendaftaran'));
     }
@@ -51,14 +60,20 @@ class PpdbController extends Controller
     public function verify(VerifyPpdbRequest $request, $id)
     {
         $pendaftaran = Pendaftaran::findOrFail($id);
+        $verifierId = $this->currentAdminUserId();
 
         try {
-            $result = DB::transaction(function () use ($pendaftaran, $request) {
+            $result = DB::transaction(function () use ($pendaftaran, $request, $verifierId) {
+                $waliRoleId = Role::where('name', 'wali')->value('id');
+
+                if (! $waliRoleId) {
+                    throw new \RuntimeException("Role 'wali' tidak ditemukan di database.");
+                }
 
                 // 1. Update status pendaftaran
                 $pendaftaran->update([
                     'status' => 'diverifikasi',
-                    'diverifikasi_oleh' => auth()->id(),
+                    'diverifikasi_oleh' => $verifierId,
                     'diverifikasi_pada' => now(),
                     'catatan' => $request->catatan,
                 ]);
@@ -101,7 +116,7 @@ class PpdbController extends Controller
                     'password' => Hash::make($passwordPlain),
                     'full_name' => $pendaftaran->nama_ayah ?? $pendaftaran->nama_orang_tua ?? $pendaftaran->nama_lengkap,
                     'is_active' => true,
-                    'role_id' => 3,
+                    'role_id' => $waliRoleId,
                 ]);
 
                 // 6. Buat data OrangTua
@@ -149,7 +164,7 @@ class PpdbController extends Controller
         try {
             $pendaftaran->update([
                 'status' => 'ditolak',
-                'diverifikasi_oleh' => auth()->id(),
+                'diverifikasi_oleh' => $this->currentAdminUserId(),
                 'diverifikasi_pada' => now(),
                 'catatan' => $request->catatan,
             ]);
@@ -189,7 +204,7 @@ class PpdbController extends Controller
             ->with('tahunAjaran')
             ->when($request->search, fn ($q) => $q
                 ->where(function ($sub) use ($request) {
-                    $sub->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                    $sub->where('nama_lengkap', 'like', '\%'.$request->search.'%')
                         ->orWhere('no_pendaftaran', 'like', '%'.$request->search.'%')
                         ->orWhere('email', 'like', '%'.$request->search.'%');
                 })

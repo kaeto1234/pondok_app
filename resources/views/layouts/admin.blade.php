@@ -355,6 +355,8 @@
 
         // === SWEETALERT2: FLASH MESSAGE HANDLER ===
         document.addEventListener("DOMContentLoaded", function() {
+            if (typeof Swal === 'undefined') return;
+
             @if (session('success'))
                 Swal.fire({
                     icon: 'success',
@@ -397,12 +399,12 @@
             @endif
         });
 
-        // === SWEETALERT2: GLOBAL CONFIRMATION HANDLER ===
+        // === SWEETALERT2 + FALLBACK CONFIRMATION HANDLER ===
         document.addEventListener('DOMContentLoaded', function() {
             const elements = document.querySelectorAll('[onclick*="confirm("], [onsubmit*="confirm("]');
             elements.forEach(el => {
                 const attr = el.getAttribute('onclick') || el.getAttribute('onsubmit');
-                const match = attr.match(/confirm\(['"](.+?)['"]\)/);
+                const match = attr && attr.match(/confirm\(['"](.+?)['"]\)/);
                 const message = match ? match[1] : 'Apakah Anda yakin?';
                 el.removeAttribute('onclick');
                 el.removeAttribute('onsubmit');
@@ -410,14 +412,40 @@
             });
         });
 
+        function executeConfirmedAction(form, target) {
+            if (form) {
+                if (form.dataset.submitting === 'true') return;
+                form.dataset.submitting = 'true';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            } else if (target && target.tagName === 'A') {
+                if (target.dataset.navigating === 'true') return;
+                target.dataset.navigating = 'true';
+                window.location.href = target.href;
+            }
+        }
+
         document.addEventListener('click', function(e) {
             const target = e.target.closest('a, button, form');
             if (!target) return;
-            const message = target.getAttribute('data-confirm') || (target.closest('form') ? target.closest('form')
-                .getAttribute('data-confirm') : null);
-            if (!message) return;
-            e.preventDefault();
             const form = target.tagName === 'FORM' ? target : target.closest('form');
+            const message = target.getAttribute('data-confirm') || (form ? form.getAttribute('data-confirm') :
+            null);
+            if (!message) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (typeof Swal === 'undefined') {
+                if (window.confirm(message)) {
+                    executeConfirmedAction(form, target);
+                }
+                return;
+            }
+
             Swal.fire({
                 title: 'Konfirmasi',
                 text: message,
@@ -429,15 +457,7 @@
                 cancelButtonText: 'Batal'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    if (form) {
-                        const submitBtn = document.createElement('input');
-                        submitBtn.type = 'submit';
-                        submitBtn.style.display = 'none';
-                        form.appendChild(submitBtn);
-                        submitBtn.click();
-                    } else if (target.tagName === 'A') {
-                        window.location.href = target.href;
-                    }
+                    executeConfirmedAction(form, target);
                 }
             });
         });
@@ -457,7 +477,6 @@
             let steps = [];
             let storageKey = '';
 
-            // Tentukan isi panduan berdasarkan role user
             if (role === 'admin') {
                 storageKey = 'tour_admin_done';
                 steps = [{
@@ -586,7 +605,6 @@
                 ];
             }
 
-            // Fungsi untuk menjalankan tour
             function startTour() {
                 const driverObj = driver({
                     showProgress: true,
@@ -601,17 +619,13 @@
                 driverObj.drive();
             }
 
-            // 1. Cek otomatis saat pertama kali login/buka dashboard
             if (!localStorage.getItem(storageKey)) {
-                // Beri delay sedikit agar sidebar selesai render
                 setTimeout(startTour, 500);
             }
 
-            // 2. Trigger manual lewat tombol di navbar
             const btnTour = document.getElementById('btn-show-tour');
             if (btnTour) {
                 btnTour.addEventListener('click', function() {
-                    // Hapus status agar bisa jalan lagi
                     localStorage.removeItem(storageKey);
                     startTour();
                 });

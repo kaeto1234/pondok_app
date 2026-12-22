@@ -43,6 +43,8 @@
             <tbody>
                 @forelse($santriList as $st)
                     @php
+                        $namaSantri = $st->santri?->nama_lengkap ?? 'Santri Terhapus';
+                        $nisSantri = $st->santri?->nis ?? '-';
                         $nilaiSantri = $nilaiData->get($st->id, collect());
                         $nilaiAkhir = 0;
                         $totalBobot = 0;
@@ -58,9 +60,8 @@
                         $nilaiAkhir = $totalBobot > 0 ? round($nilaiAkhir, 2) : null;
                     @endphp
                     <tr class="border-b hover:bg-gray-50">
-                        <td class="px-4 py-3 font-medium text-sm sticky left-0 bg-white">{{ $st->santri->nama_lengkap }}
-                        </td>
-                        <td class="px-4 py-3 text-sm text-gray-500">{{ $st->santri->nis }}</td>
+                        <td class="px-4 py-3 font-medium text-sm sticky left-0 bg-white">{{ $namaSantri }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-500">{{ $nisSantri }}</td>
                         @foreach ($jenisUjianList as $ju)
                             @php $n = $nilaiSantri->where('jenis_ujian_id', $ju->id)->first(); @endphp
                             <td class="px-4 py-3 text-center">

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreGuruRequest;
 use App\Http\Requests\UpdateGuruRequest;
 use App\Models\Guru;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,13 +36,19 @@ class GuruController extends Controller
     {
         try {
             DB::transaction(function () use ($request) {
+                $guruRoleId = Role::where('name', 'guru')->value('id');
+
+                if (! $guruRoleId) {
+                    throw new \RuntimeException("Role 'guru' tidak ditemukan di database.");
+                }
+
                 $user = User::create([
                     'username' => $request->username,
                     'email' => $request->email,
                     'password' => Hash::make($request->password),
                     'full_name' => $request->nama_lengkap,
                     'is_active' => true,
-                    'role_id' => 2,
+                    'role_id' => $guruRoleId,
                 ]);
 
                 Guru::create([

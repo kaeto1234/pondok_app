@@ -15,9 +15,8 @@ class SantriController extends Controller
     {
         $guru = Guru::where('user_id', session('user_id'))->firstOrFail();
 
-        // Tingkat yang diajar guru ini
         $tingkatIds = JadwalMengajar::where('jadwal_mengajar.guru_id', $guru->id)
-            ->where('jadwal_mengajar.is_active', true) // ← tambah nama tabel
+            ->where('jadwal_mengajar.is_active', true)
             ->join('kurikulum', 'jadwal_mengajar.kurikulum_id', '=', 'kurikulum.id')
             ->pluck('kurikulum.tingkat_diniyah_id')
             ->unique();
@@ -31,6 +30,7 @@ class SantriController extends Controller
         $santriList = SantriTingkat::with('santri')
             ->where('tingkat_id', $selectedTingkat)
             ->where('status', 'aktif')
+            ->whereHas('santri', fn ($q) => $q->where('status', 'aktif'))
             ->get();
 
         return view('guru.santri.index', compact('tingkatList', 'selectedTingkat', 'santriList'));

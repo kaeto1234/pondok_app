@@ -64,24 +64,35 @@ class SantriController extends Controller
                     'jenis_kelamin', 'alamat', 'telepon', 'status',
                 ]));
 
-                if ($request->filled('tingkat_id')) {
-                    $tahunAjaran = TahunAjaran::where('is_active', true)->first();
+                $tahunAjaran = TahunAjaran::where('is_active', true)->first();
+                $statusSantri = $santri->status;
+                $tanggalSelesai = in_array($statusSantri, ['lulus', 'keluar', 'pindah'])
+                    ? now()->toDateString()
+                    : null;
 
-                    if ($tahunAjaran) {
+                if ($tahunAjaran) {
+                    if ($request->filled('tingkat_id')) {
                         $santriTingkat = SantriTingkat::firstOrNew([
                             'santri_id'       => $santri->id,
                             'tahun_ajaran_id' => $tahunAjaran->id,
                         ]);
 
-                        $santriTingkat->tingkat_id = $request->tingkat_id;
-                        $santriTingkat->status     = 'aktif';
+                        $santriTingkat->tingkat_id      = $request->tingkat_id;
+                        $santriTingkat->status          = $statusSantri;
+                        $santriTingkat->tanggal_selesai = $tanggalSelesai;
 
-                        // Hanya set tanggal_mulai kalau record baru
                         if (! $santriTingkat->exists) {
-                            $santriTingkat->tanggal_mulai = now();
+                            $santriTingkat->tanggal_mulai = now()->toDateString();
                         }
 
                         $santriTingkat->save();
+                    } elseif ($statusSantri !== 'aktif') {
+                        SantriTingkat::where('santri_id', $santri->id)
+                            ->where('tahun_ajaran_id', $tahunAjaran->id)
+                            ->update([
+                                'status'          => $statusSantri,
+                                'tanggal_selesai' => $tanggalSelesai,
+                            ]);
                     }
                 }
             });
@@ -129,7 +140,19 @@ class SantriController extends Controller
     public function restore($id)
     {
         $santri = Santri::onlyTrashed()->findOrFail($id);
-        $santri->restore();
+
+        DB::transaction(function () use ($santri) {
+            $santri->restore();
+
+            if ($santri->status !== 'aktif') {
+                SantriTingkat::where('santri_id', $santri->id)
+                    ->where('status', 'aktif')
+                    ->update([
+                        'status'          => $santri->status,
+                        'tanggal_selesai' => now()->toDateString(),
+                    ]);
+            }
+        });
 
         return back()->with('success', 'Data santri berhasil dipulihkan.');
     }
@@ -140,9 +163,6 @@ class SantriController extends Controller
 
         try {
             DB::transaction(function () use ($santri) {
-                // santri_tingkat & orang_tua otomatis terhapus (onDelete cascade)
-                // user orang tua TIDAK otomatis terhapus (onDelete set null)
-                // hapus user manual supaya tidak jadi akun "yatim"
                 foreach ($santri->orangTua as $ortu) {
                     if ($ortu->user) {
                         $ortu->user->forceDelete();

@@ -96,6 +96,8 @@
 
             @forelse($santriList as $st)
                 @php
+                    $namaSantri = $st->santri?->nama_lengkap ?? 'Santri Terhapus';
+                    $nisSantri = $st->santri?->nis ?? '-';
                     $statusSantriTerpilih = old("absensi.{$st->id}.status", 'hadir');
                     $keteranganSantriTerpilih = old("absensi.{$st->id}.keterangan", '');
                 @endphp
@@ -104,11 +106,11 @@
                         value="{{ $st->id }}">
                     <div class="w-8 h-8 bg-[#1e3a5f] rounded-full flex items-center justify-center flex-shrink-0">
                         <span
-                            class="text-white text-xs font-bold">{{ strtoupper(substr($st->santri->nama_lengkap, 0, 1)) }}</span>
+                            class="text-white text-xs font-bold">{{ strtoupper(substr($namaSantri, 0, 1)) }}</span>
                     </div>
                     <div class="flex-1">
-                        <p class="font-medium text-sm text-gray-800">{{ $st->santri->nama_lengkap }}</p>
-                        <p class="text-xs text-gray-400">NIS: {{ $st->santri->nis }}</p>
+                        <p class="font-medium text-sm text-gray-800">{{ $namaSantri }}</p>
+                        <p class="text-xs text-gray-400">NIS: {{ $nisSantri }}</p>
                     </div>
                     <div class="flex gap-2 flex-wrap">
                         @foreach (['hadir' => 'green', 'sakit' => 'blue', 'izin' => 'yellow', 'alpha' => 'red'] as $val => $color)
