@@ -194,7 +194,7 @@
                             <img src="{{ asset('storage/' . $yayasan->logo) }}"
                                 alt="{{ $yayasan->nama_yayasan ?? 'Logo Pesantren' }}" class="h-20 w-auto">
                         @else
-                            <img src="{{ asset('asset/logo_ponpes.png') }}" alt="Logo Ponpes Roudlotut Tullab"
+                            <img src="{{ asset('assets/logo_ponpes.png') }}" alt="Logo Ponpes Roudlotut Tullab"
                                 class="h-20 w-auto">
                         @endif
                         @if ($yayasan && $yayasan->nama_yayasan)
@@ -335,7 +335,7 @@
 
             <!-- Copyright -->
             <div class="border-t border-gray-800 mt-10 pt-6 text-center text-gray-500 text-sm">
-                &copy; {{ date('Y') }} {{ $yayasan->nama_yayasan }}
+                &copy; {{ date('Y') }} {{ $yayasan?->nama_yayasan ?? 'Pondok Pesantren Roudlotut Tullab' }}
             </div>
     </footer>
     <script>

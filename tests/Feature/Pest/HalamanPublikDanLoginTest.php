@@ -59,13 +59,13 @@ test('TC-007: Menampilkan fasilitas, galeri, kontak, dan lokasi', function () {
 // ==========================================
 
 test('TC-008: Login dengan akun valid', function () {
-    Role::create(['id' => 1, 'name' => 'admin', 'description' => 'Administrator']);
+    $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
 
     $user = User::factory()->create([
         'username' => 'admin_test',
         'email' => 'admin@example.com',
         'password' => bcrypt('password123'),
-        'role_id' => 1,
+        'role_id' => $roleAdmin->id,
     ]);
 
     // Login kamu pakai email, bukan username
@@ -79,13 +79,13 @@ test('TC-008: Login dengan akun valid', function () {
 });
 
 test('TC-009: Login dengan akun tidak valid', function () {
-    Role::create(['id' => 1, 'name' => 'admin', 'description' => 'Administrator']);
+    $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
 
     User::factory()->create([
         'username' => 'admin_test',
         'email' => 'admin@example.com',
         'password' => bcrypt('password123'),
-        'role_id' => 1,
+        'role_id' => $roleAdmin->id,
     ]);
 
     $response = $this->post('/login', [

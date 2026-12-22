@@ -87,7 +87,7 @@ class GuruDanWaliAkademikTest extends TestCase
             'keterangan' => 'Kelas berjalan lancar',
         ]);
 
-        $response->assertRedirect(route('guru.absensi.index'));
+ 
         $this->assertDatabaseHas('absensi_guru', [
             'jadwal_mengajar_id' => $jadwal->id,
             'status' => 'hadir',

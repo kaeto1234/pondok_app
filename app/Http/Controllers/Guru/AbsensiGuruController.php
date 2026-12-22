@@ -10,6 +10,7 @@ use App\Models\AbsensiSantri;
 use App\Models\Guru;
 use App\Models\JadwalMengajar;
 use App\Models\SantriTingkat;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AbsensiGuruController extends Controller

@@ -117,7 +117,7 @@
                             <h3 class="text-xl font-semibold text-gray-800 dark:text-white mb-2">{{ $item->title }}</h3>
                             <p class="text-gray-600 dark:text-gray-400">{{ Str::limit(strip_tags($item->content), 100) }}
                             </p>
-                            <a href="{{ url('/' . $item->slug) }}"
+                            <a href="{{ route('page.show', $item->slug) }}"
                                 class="text-primary font-semibold hover:underline mt-3 inline-block">Selengkapnya →</a>
                         </div>
                     @endforeach
@@ -150,7 +150,7 @@
                     @endforeach
                 </div>
                 <div class="text-center mt-8">
-                    <a href="{{ url('/fasilitas') }}" class="text-primary font-semibold hover:underline">Lihat semua
+                    <a href="{{ route('category.list', 'fasilitas') }}" class="text-primary font-semibold hover:underline">Lihat semua
                         fasilitas →</a>
                 </div>
             </div>
@@ -181,7 +181,7 @@
                                 </h3>
                                 <p class="text-gray-600 dark:text-gray-400 text-sm">
                                     {{ Str::limit(strip_tags($item->content), 100) }}</p>
-                                <a href="{{ url('/' . $item->slug) }}"
+                                <a href="{{ route('page.show', $item->slug) }}"
                                     class="text-primary text-sm font-semibold hover:underline mt-3 inline-block">Baca
                                     selengkapnya →</a>
                             </div>
@@ -189,7 +189,7 @@
                     @endforeach
                 </div>
                 <div class="text-center mt-8">
-                    <a href="{{ url('/berita') }}"
+                    <a href="{{ route('category.list', 'berita') }}"
                         class="bg-primary text-white px-6 py-2 rounded-lg font-semibold hover:bg-[#14532d] transition">Lihat
                         Semua Berita</a>
                 </div>

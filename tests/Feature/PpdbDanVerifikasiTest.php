@@ -19,12 +19,11 @@ class PpdbDanVerifikasiTest extends TestCase
 
     protected function loginAsAdminPpdb()
     {
-        // Buat Role secara berurutan (1, 2, 3) agar SQLite tidak kebingungan
-        Role::create(['id' => 1, 'name' => 'admin', 'description' => 'Administrator']);
-        Role::create(['id' => 2, 'name' => 'guru', 'description' => 'Guru']);
-        Role::create(['id' => 3, 'name' => 'wali', 'description' => 'Wali Santri']);
+        $roleAdmin = Role::firstOrCreate(['name' => 'admin'], ['description' => 'Administrator']);
+        Role::firstOrCreate(['name' => 'guru'], ['description' => 'Guru']);
+        Role::firstOrCreate(['name' => 'wali'], ['description' => 'Wali Santri']);
 
-        $admin = User::factory()->create(['role_id' => 1]);
+        $admin = User::factory()->create(['role_id' => $roleAdmin->id]);
 
         return $this->withSession([
             'user_id' => $admin->id,
@@ -105,9 +104,11 @@ class PpdbDanVerifikasiTest extends TestCase
             'status' => 'diverifikasi',
         ]);
 
+        $roleWali = Role::where('name', 'wali')->first();
+
         $this->assertDatabaseHas('users', [
             'email' => 'diterima@example.com',
-            'role_id' => 3,
+            'role_id' => $roleWali->id,
         ]);
 
         $this->assertDatabaseHas('santri', [
