@@ -416,11 +416,13 @@
             if (form) {
                 if (form.dataset.submitting === 'true') return;
                 form.dataset.submitting = 'true';
-                if (typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
-                } else {
-                    form.submit();
-                }
+
+                form.removeAttribute('data-confirm');
+                form.querySelectorAll('[data-confirm]').forEach(el => {
+                    el.removeAttribute('data-confirm');
+                });
+
+                form.submit();
             } else if (target && target.tagName === 'A') {
                 if (target.dataset.navigating === 'true') return;
                 target.dataset.navigating = 'true';
@@ -433,7 +435,7 @@
             if (!target) return;
             const form = target.tagName === 'FORM' ? target : target.closest('form');
             const message = target.getAttribute('data-confirm') || (form ? form.getAttribute('data-confirm') :
-            null);
+                null);
             if (!message) return;
 
             e.preventDefault();
